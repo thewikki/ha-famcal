@@ -1,0 +1,36 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Sign in the same way as on portal.famcal.app.",
+        "data": {
+          "email": "Email",
+          "password": "Shared password"
+        },
+        "data_description": {
+          "email": "Your own FamCal email address.",
+          "password": "The password your family group shares."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to FamCal again",
+        "description": "FamCal no longer accepts the saved password for {email}.",
+        "data": {
+          "password": "Shared password"
+        },
+        "data_description": {
+          "password": "The password your family group shares."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach FamCal. Try again later.",
+      "invalid_auth": "FamCal did not accept this email and password."
+    },
+    "abort": {
+      "already_configured": "This FamCal account is already set up.",
+      "reauth_successful": "Signed in to FamCal again.",
+      "unique_id_mismatch": "That login belongs to a different FamCal account."
+    }
+  }
+}

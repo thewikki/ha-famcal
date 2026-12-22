@@ -1,0 +1,12 @@
+{
+  "domain": "famcal",
+  "name": "FamCal",
+  "codeowners": ["@thewikki"],
+  "config_flow": true,
+  "documentation": "https://github.com/thewikki/ha-famcal",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/thewikki/ha-famcal/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
