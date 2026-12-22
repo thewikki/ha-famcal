@@ -82,10 +82,11 @@ class FamCalCalendar(CoordinatorEntity[FamCalCoordinator], CalendarEntity):
         """Return the events within a time range."""
         tz = dt_util.get_default_time_zone()
         try:
-            # A day of margin, since the server picks days by its own time zone rules.
+            # The server can be a day off, see _correct_day in api.py. One more day
+            # makes sure events at the edges are not missed.
             events = await self.coordinator.async_get_events(
-                start_date.astimezone(tz).date() - timedelta(days=1),
-                end_date.astimezone(tz).date() + timedelta(days=1),
+                start_date.astimezone(tz).date() - timedelta(days=2),
+                end_date.astimezone(tz).date() + timedelta(days=2),
             )
         except FamCalError as err:
             raise HomeAssistantError(f"Could not get FamCal events: {err}") from err

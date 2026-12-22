@@ -71,7 +71,7 @@ async def test_far_away_range_is_fetched(hass, entry, famcal):
         "2028-04-01T00:00:00-05:00",
     )
     assert famcal.call_count == 4
-    assert famcal.mock_calls[-1][1].query["startTime"] == "2028-02-29"
+    assert famcal.mock_calls[-1][1].query["startTime"] == "2028-02-28"
 
 
 async def test_expired_token_signs_in_again(hass, entry, famcal):

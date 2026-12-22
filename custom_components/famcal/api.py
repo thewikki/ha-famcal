@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
 import aiohttp
+from dateutil.rrule import rrulestr
 
 BASE_URL = "https://auth-famcal.polycents.com"
 TIMEOUT = aiohttp.ClientTimeout(total=60)
@@ -218,16 +219,57 @@ def _parse_event(item: dict[str, Any], tz: tzinfo) -> FamCalEvent:
 
     start: date | datetime
     end: date | datetime
+    repeats = has_own_time and item.get("evRepeat") and item.get("evStartTime")
     if item.get("evRepeatIsAllDay"):
         # All-day events run from 00:00:00 to 23:59:59 UTC, whatever the time zone.
         start, end = _all_day(start_ms, end_ms)
+        if repeats:
+            first_day = _from_ms(item["evStartTime"]).date()
+            shift = _correct_day(start, first_day, item["evRepeat"]) - start
+            start, end = start + shift, end + shift
     else:
         start = _from_ms(start_ms).astimezone(tz)
         end = _from_ms(end_ms).astimezone(tz)
+        if repeats:
+            first = _from_ms(item["evStartTime"]).astimezone(tz)
+            day = _correct_day(start.date(), first.date(), item["evRepeat"])
+            duration = timedelta(milliseconds=end_ms - start_ms)
+            start = datetime.combine(day, first.timetz())
+            end = (start.astimezone(UTC) + duration).astimezone(tz)
         # Home Assistant rejects events that end before they start.
         end = max(start, end)
 
     return _build(item, item.get("dataTitle"), start, end)
+
+
+def _correct_day(day: date, first_day: date, rule: str) -> date:
+    """Return the day the repeat rule gives for an occurrence the server listed.
+
+    The server takes the day of the month from UTC but the hour from the local
+    time zone. So a yearly event on January 11 at 21:00 in Chicago, which is
+    January 12 in UTC, comes back as January 12 at 21:00.
+    """
+    # FamCal writes UNTIL in milliseconds, which is not valid. The server has
+    # already applied the end of the series, so neither limit is needed.
+    parts = [
+        part
+        for part in rule.strip().removeprefix("RRULE:").split(";")
+        if part and not part.startswith(("UNTIL=", "COUNT="))
+    ]
+    try:
+        repeat = rrulestr(";".join(parts), dtstart=_midnight(first_day))
+    except ValueError:
+        return day
+    middle = _midnight(day)
+    margin = timedelta(days=1)
+    nearby = repeat.between(middle - margin, middle + margin, inc=True)
+    if not nearby:
+        return day
+    return min(nearby, key=lambda moment: abs(moment - middle)).date()
+
+
+def _midnight(day: date) -> datetime:
+    return datetime(day.year, day.month, day.day)
 
 
 def _parse_special(kind: str, item: dict[str, Any], day: date) -> FamCalEvent:
