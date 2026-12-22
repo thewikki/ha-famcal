@@ -8,5 +8,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/thewikki/ha-famcal/issues",
   "requirements": ["python-dateutil>=2.8.2"],
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

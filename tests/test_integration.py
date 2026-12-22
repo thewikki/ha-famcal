@@ -1,13 +1,18 @@
 """Test FamCal inside Home Assistant."""
 
+import asyncio
+
 import pytest
 from homeassistant.config_entries import SOURCE_USER, ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMockResponse,
+)
 
 from custom_components.famcal.const import DOMAIN
 
-from .conftest import API, CALENDAR, LOGIN_BAD, LOGIN_OK, MEMBERS, MOM
+from .conftest import API, CALENDAR, LOGIN_BAD, LOGIN_OK, MEMBERS, MOM, ok
 
 LOGIN = {"email": MOM, "password": "secret"}
 NOW = "2026-12-22T14:30:00-06:00"
@@ -150,3 +155,39 @@ async def test_reauth(hass, entry, famcal):
     await hass.async_block_till_done()
     assert result["reason"] == "reauth_successful"
     assert entry.data == {"email": MOM, "password": "new"}
+
+
+async def test_open_calendar_gets_fresh_events(
+    hass, entry, famcal, freezer, hass_ws_client
+):
+    """Opening a calendar, or pressing its Refresh button, fetches from FamCal."""
+    await _setup(hass, entry)
+    freezer.tick(60)
+    famcal.clear_requests()
+    answer = asyncio.Event()
+
+    async def slow_answer(method, url, data):
+        await answer.wait()
+        return AiohttpClientMockResponse(method, url, json=ok({"calendarsShow": {}}))
+
+    famcal.get(f"{API}/api/users/getAllUser", json=MEMBERS)
+    famcal.get(f"{API}/api/sys/calendarsShow", side_effect=slow_answer)
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {
+            "type": "calendar/event/subscribe",
+            "entity_id": "calendar.famcal_family",
+            "start": "2026-12-22T00:00:00-06:00",
+            "end": "2026-12-29T00:00:00-06:00",
+        }
+    )
+    assert (await client.receive_json())["success"]
+    # First the events in memory, then the fresh ones without asking again.
+    assert len((await client.receive_json())["event"]["events"]) == 3
+    answer.set()
+    assert (await client.receive_json())["event"]["events"] == []
+
+    # The update itself does not start another one.
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert famcal.call_count == 2

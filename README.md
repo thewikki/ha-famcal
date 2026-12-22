@@ -12,7 +12,8 @@ working if FamCal changes it.
 - One calendar per family member, with the events they take part in
 
 They work in the calendar dashboard, in calendar triggers and with the
-`calendar.get_events` action. Events refresh every 15 minutes.
+`calendar.get_events` action. Events refresh every 15 minutes,
+and when you open a calendar or press its Refresh button.
 
 Good to know:
 
